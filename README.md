@@ -1,5 +1,7 @@
 # ProjectLab Submission (Moodle Assignment Submission Plugin)
 
+**Website:** [ProjectLab on CodeLab Edu](https://codelabedu.com/uml-project-management-moodle) · [playground](https://codelabedu.com/play-projectlab) · [free question packs](https://codelabedu.com/packs)
+
 **ProjectLab** (`assignsubmission_projectlab`) lets students create UML diagrams, WBS hierarchies and Gantt/CPM schedules directly inside a Moodle **Assignment**, and lets teachers review rendered diagrams in the Moodle Grader interface.
 
 ## Requirements
