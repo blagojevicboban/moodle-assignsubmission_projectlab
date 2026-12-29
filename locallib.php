@@ -37,6 +37,68 @@ class assign_submission_projectlab extends assign_submission_plugin {
     /** @var int Maximum serialized submission size in bytes. */
     const MAX_BYTES = 262144;
 
+    /** @var array<string, string[]> Built-in ProjectLab presets grouped by topic. */
+    private const PRESETS = [
+        'uml' => [
+            'uml-class-library', 'uml-class-blank', 'uml-class-solid', 'uml-class-patterns',
+            'uml-usecase-library', 'uml-usecase-blank', 'uml-sequence-library', 'uml-sequence-blank',
+            'uml-activity-library', 'uml-activity-blank', 'uml-activity-userflow',
+            'uml-component-library', 'uml-component-blank', 'uml-component-microservices',
+            'uml-deployment-library', 'uml-deployment-blank', 'uml-deployment-microservices',
+        ],
+        'plan' => [
+            'wbs-library', 'wbs-blank', 'schedule-library', 'schedule-blank',
+        ],
+        'agile' => [
+            'cards-waterfall', 'cards-vmodel', 'cards-models', 'vendors-models',
+            'cards-roles', 'cards-quality', 'cards-iso-constraints', 'cards-devops', 'cards-retro',
+            'scrum-library', 'kanban-library', 'story-library', 'story-blank',
+        ],
+        'costquality' => [
+            'cards-estimating', 'evm-library', 'evm-blank', 'pareto-library',
+            'control-library', 'cards-fishbone', 'cards-quality-work', 'form-qualityplan',
+        ],
+        'riskprocure' => [
+            'risk-library', 'risk-blank', 'cards-risk-response', 'montecarlo-library',
+            'cards-contracts', 'makebuy-library', 'vendors-library', 'form-procurement',
+        ],
+        'govern' => [
+            'stakeholders-library', 'stakeholders-blank', 'change-library',
+            'cards-project-ops', 'cards-org-types', 'cards-raci', 'cards-itto',
+            'form-charter', 'form-projectbrief', 'form-pmp', 'form-minutes',
+            'form-changerequest', 'form-closure', 'form-spec', 'form-testplan', 'form-testreport',
+        ],
+    ];
+
+    /**
+     * Build grouped preset options with localized titles from filter_projectlab.
+     *
+     * @param string $current Currently saved preset ID, if any.
+     * @return array[]
+     */
+    public static function preset_options(string $current = ''): array {
+        $sm = get_string_manager();
+        $label = static function (string $id) use ($sm): string {
+            $key = 'preset_' . str_replace('-', '_', $id);
+            if ($sm->string_exists($key, 'filter_projectlab')) {
+                return get_string($key, 'filter_projectlab') . ' (' . $id . ')';
+            }
+            return $id;
+        };
+        $none = get_string('preset_none', 'assignsubmission_projectlab');
+        $groups = ['' => ['' => $none]];
+        $all = [];
+        foreach (self::PRESETS as $group => $ids) {
+            $groupname = get_string('group_' . $group, 'assignsubmission_projectlab');
+            $groups[$groupname] = array_combine($ids, array_map($label, $ids));
+            $all = array_merge($all, $ids);
+        }
+        if ($current !== '' && !in_array($current, $all, true)) {
+            $groups[''][$current] = $label($current);
+        }
+        return $groups;
+    }
+
     /**
      * Get the name of the submission plugin.
      *
@@ -73,12 +135,16 @@ class assign_submission_projectlab extends assign_submission_plugin {
             return ['', 0];
         }
         $count = 0;
-        foreach (['elements', 'items', 'activities', 'cards', 'rows', 'risks', 'stakeholders'] as $k) {
+        $arraykeys = [
+            'elements', 'items', 'activities', 'cards', 'rows', 'risks', 'stakeholders',
+            'sections', 'backlog', 'columns', 'periods', 'changes', 'vendors', 'criteria', 'points', 'causes',
+        ];
+        foreach ($arraykeys as $k) {
             if (is_array($decoded[$k] ?? null)) {
                 $count += count($decoded[$k]);
             }
         }
-        if ($count === 0 && !empty($decoded['story'])) {
+        if ($count === 0 && (!empty($decoded['story']) || !empty($decoded['make']) || !empty($decoded['buy']))) {
             $count = 1;
         }
         return $count > 0 ? [$trimmed, $count] : ['', 0];
@@ -111,15 +177,15 @@ class assign_submission_projectlab extends assign_submission_plugin {
         $mform->setDefault('assignsubmission_projectlab_diagramkind', (string) ($this->get_config('diagramkind') ?: 'class'));
         $mform->hideIf('assignsubmission_projectlab_diagramkind', 'assignsubmission_projectlab_enabled', 'notchecked');
 
+        $currentpreset = (string) $this->get_config('preset');
         $mform->addElement(
-            'text',
+            'selectgroups',
             'assignsubmission_projectlab_preset',
             get_string('preset', 'assignsubmission_projectlab'),
-            ['size' => 30]
+            self::preset_options($currentpreset)
         );
-        $mform->setType('assignsubmission_projectlab_preset', PARAM_ALPHANUMEXT);
         $mform->addHelpButton('assignsubmission_projectlab_preset', 'preset', 'assignsubmission_projectlab');
-        $mform->setDefault('assignsubmission_projectlab_preset', (string) $this->get_config('preset'));
+        $mform->setDefault('assignsubmission_projectlab_preset', $currentpreset);
         $mform->hideIf('assignsubmission_projectlab_preset', 'assignsubmission_projectlab_enabled', 'notchecked');
 
         $mform->addElement(
@@ -195,6 +261,19 @@ class assign_submission_projectlab extends assign_submission_plugin {
     public function save(stdClass $submission, stdClass $data) {
         global $DB;
         $raw = (string) ($data->{self::FIELD} ?? '');
+        $trimmed = trim($raw);
+        if (strlen($trimmed) > self::MAX_BYTES) {
+            $this->set_error(get_string('error_toolarge', 'assignsubmission_projectlab', (int) (self::MAX_BYTES / 1024)));
+            return false;
+        }
+        if ($trimmed !== '') {
+            $decoded = json_decode($trimmed, true);
+            if (!is_array($decoded) || empty($decoded['schema'])
+                    || strpos((string) $decoded['schema'], 'projectlab-') !== 0) {
+                $this->set_error(get_string('error_invalid', 'assignsubmission_projectlab'));
+                return false;
+            }
+        }
         [$payload, $count] = $this->parse_payload($raw);
         $existing = $this->get_record((int) $submission->id);
         if ($existing) {
