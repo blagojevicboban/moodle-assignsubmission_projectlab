@@ -268,8 +268,9 @@ class assign_submission_projectlab extends assign_submission_plugin {
         }
         if ($trimmed !== '') {
             $decoded = json_decode($trimmed, true);
-            if (!is_array($decoded) || empty($decoded['schema'])
-                    || strpos((string) $decoded['schema'], 'projectlab-') !== 0) {
+            $valid = is_array($decoded) && !empty($decoded['schema'])
+                && strpos((string) $decoded['schema'], 'projectlab-') === 0;
+            if (!$valid) {
                 $this->set_error(get_string('error_invalid', 'assignsubmission_projectlab'));
                 return false;
             }
