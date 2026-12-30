@@ -37,7 +37,7 @@ class assign_submission_projectlab extends assign_submission_plugin {
     /** @var int Maximum serialized submission size in bytes. */
     const MAX_BYTES = 262144;
 
-    /** @var array<string, string[]> Built-in ProjectLab presets grouped by topic. */
+    /** @var array<string, string[]> Presets by topic; the Pareto and control charts are left out, a student has nothing to do there. */
     private const PRESETS = [
         'uml' => [
             'uml-class-library', 'uml-class-blank', 'uml-class-solid', 'uml-class-patterns',
@@ -55,8 +55,8 @@ class assign_submission_projectlab extends assign_submission_plugin {
             'scrum-library', 'kanban-library', 'story-library', 'story-blank',
         ],
         'costquality' => [
-            'cards-estimating', 'evm-library', 'evm-blank', 'pareto-library',
-            'control-library', 'cards-fishbone', 'cards-quality-work', 'form-qualityplan',
+            'cards-estimating', 'evm-library', 'evm-blank',
+            'cards-fishbone', 'cards-quality-work', 'form-qualityplan',
         ],
         'riskprocure' => [
             'risk-library', 'risk-blank', 'cards-risk-response', 'montecarlo-library',
@@ -136,15 +136,15 @@ class assign_submission_projectlab extends assign_submission_plugin {
         }
         $count = 0;
         $arraykeys = [
-            'elements', 'items', 'activities', 'cards', 'rows', 'risks', 'stakeholders',
-            'sections', 'backlog', 'columns', 'periods', 'changes', 'vendors', 'criteria', 'points', 'causes',
+            'elements', 'items', 'activities', 'cards', 'risks', 'people', 'requests',
+            'sections', 'columns', 'periods', 'vendors', 'criteria', 'causes', 'samples',
         ];
         foreach ($arraykeys as $k) {
             if (is_array($decoded[$k] ?? null)) {
                 $count += count($decoded[$k]);
             }
         }
-        if ($count === 0 && (!empty($decoded['story']) || !empty($decoded['make']) || !empty($decoded['buy']))) {
+        if ($count === 0 && (!empty($decoded['story']) || !empty($decoded['criteria']) || !empty($decoded['make']))) {
             $count = 1;
         }
         return $count > 0 ? [$trimmed, $count] : ['', 0];
@@ -157,16 +157,10 @@ class assign_submission_projectlab extends assign_submission_plugin {
      * @return void
      */
     public function get_settings(MoodleQuickForm $mform) {
-        $kinds = [
-            'class' => 'UML — Class diagram',
-            'usecase' => 'UML — Use case diagram',
-            'component' => 'UML — Component diagram',
-            'deployment' => 'UML — Deployment diagram',
-            'sequence' => 'UML — Sequence diagram',
-            'activity' => 'UML — Activity diagram',
-            'wbs' => 'Plan — WBS',
-            'schedule' => 'Plan — Gantt / CPM schedule',
-        ];
+        $kinds = [];
+        foreach (['class', 'usecase', 'component', 'deployment', 'sequence', 'activity', 'wbs', 'schedule'] as $kind) {
+            $kinds[$kind] = get_string('kind_' . $kind, 'assignsubmission_projectlab');
+        }
         $mform->addElement(
             'select',
             'assignsubmission_projectlab_diagramkind',

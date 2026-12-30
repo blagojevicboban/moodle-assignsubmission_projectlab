@@ -98,6 +98,20 @@ final class locallib_test extends \advanced_testcase {
         $this->assertTrue($plugin->save($submission, (object) [assign_submission_projectlab::FIELD => $formpayload]));
         $this->assertFalse($plugin->is_empty($submission));
 
+        // The work of every kind of exercise is kept, whatever its content is called.
+        $works = [
+            ['schema' => 'projectlab-govern-v1', 'kind' => 'stakeholders', 'people' => [['name' => 'Principal']]],
+            ['schema' => 'projectlab-govern-v1', 'kind' => 'change', 'requests' => [['name' => 'New report']]],
+            ['schema' => 'projectlab-procure-v1', 'kind' => 'makebuy', 'make' => ['fixed' => 1], 'buy' => ['fixed' => 0]],
+            ['schema' => 'projectlab-kanban-v1', 'kind' => 'kanban', 'columns' => [['id' => 'todo']]],
+            ['schema' => 'projectlab-doc-v1', 'kind' => 'story', 'story' => '', 'criteria' => 'Given a book'],
+        ];
+        foreach ($works as $work) {
+            $data = (object) [assign_submission_projectlab::FIELD => json_encode($work)];
+            $this->assertTrue($plugin->save($submission, $data));
+            $this->assertFalse($plugin->is_empty($submission), $work['kind']);
+        }
+
         // Copy submission to a new attempt.
         $dest = $assign->get_user_submission($student->id, true, 1);
         $this->assertTrue($plugin->copy_submission($submission, $dest));
@@ -127,6 +141,9 @@ final class locallib_test extends \advanced_testcase {
         $this->assertArrayHasKey('risk-library', $flat);
         $this->assertArrayHasKey('form-charter', $flat);
         $this->assertArrayHasKey('custom-projectlab-preset', $flat);
+        // A chart without anything to do cannot be an assignment.
+        $this->assertArrayNotHasKey('pareto-library', $flat);
+        $this->assertArrayNotHasKey('control-library', $flat);
     }
 
     /**

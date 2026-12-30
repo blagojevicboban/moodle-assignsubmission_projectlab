@@ -22,8 +22,13 @@
  */
 import {createEditor} from 'filter_projectlab/ui/editor-lazy';
 import {draw} from 'filter_projectlab/viewer-lazy';
-import {parseAny} from 'filter_projectlab/engine/parse-lazy';
+import {isProcess, parseAny} from 'filter_projectlab/engine/parse-lazy';
 import {getPreset} from 'filter_projectlab/presets-lazy';
+import {serbian, translatePreset} from 'filter_projectlab/presets_sr-lazy';
+import {startOf} from 'filter_projectlab/engine/process/check-lazy';
+
+// The kinds whose work is a set of answers: the plain drawing of the lab shows the right values, not those of the student.
+const VALUES = ['evm', 'risk', 'montecarlo', 'makebuy', 'vendors', 'stakeholders', 'change'];
 
 /**
  * Create an empty ProjectLab model for a given diagram/plan kind.
@@ -56,6 +61,37 @@ const parseModel = (raw) => {
 };
 
 /**
+ * What a student starts from: the diagram of the teacher, a ready exercise in the language of the page, or an empty one.
+ * An exercise is given without its solution.
+ *
+ * @param {string} kind
+ * @param {string} presetId
+ * @param {string} startJson
+ * @returns {Object}
+ */
+const startModel = (kind, presetId, startJson) => {
+    let model = parseModel(startJson);
+    if (!model && presetId) {
+        const preset = getPreset(presetId);
+        const script = serbian(document.documentElement.lang);
+        model = preset && script ? translatePreset(preset, script === 'cyrillic') : preset;
+    }
+    if (!model) {
+        return blankModel(kind);
+    }
+    return isProcess(model) ? startOf(model) : JSON.parse(JSON.stringify(model));
+};
+
+/**
+ * How the editor works on a model. An exercise is answered without hints and opens with what the student saved; only the
+ * limits of a Kanban board are changed on the board that can be tried.
+ *
+ * @param {Object} model
+ * @returns {Object|undefined}
+ */
+const taskOf = (model) => (isProcess(model) && model.kind !== 'kanban' ? {type: 'answer'} : undefined);
+
+/**
  * Mount the interactive ProjectLab editor inside the submission form.
  *
  * @param {string} hostId
@@ -71,18 +107,10 @@ export const initEditor = async(hostId, fieldName, kind = 'class', presetId = ''
     if (!host || !input) {
         return;
     }
-    let model = parseModel(input.value) || parseModel(startJson);
-    if (!model && presetId) {
-        const p = getPreset(presetId);
-        if (p) {
-            model = JSON.parse(JSON.stringify(p));
-        }
-    }
-    if (!model) {
-        model = blankModel(kind);
-    }
+    const model = parseModel(input.value) || startModel(kind, presetId, startJson);
     await createEditor(host, {
         model,
+        task: taskOf(model),
         label,
         onChange: (json) => {
             input.value = json;
@@ -104,5 +132,13 @@ export const initViewer = async(hostId, payload, label = 'ProjectLab') => {
     if (!host || !model) {
         return;
     }
-    await draw(host, model, label);
+    if (!VALUES.includes(model.kind)) {
+        await draw(host, model, label);
+        return;
+    }
+    // The answers as the student gave them, in fields that cannot be changed.
+    const fields = document.createElement('fieldset');
+    fields.disabled = true;
+    host.replaceChildren(fields);
+    await createEditor(fields, {model, label, task: {type: 'answer'}});
 };
