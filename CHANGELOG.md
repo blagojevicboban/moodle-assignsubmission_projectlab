@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2027-01-01)
+
+- Fixed (#1): the saved work and the settings of the exercise reach JavaScript as data attributes of the element, not as js_call_amd arguments, which Moodle limits to 1024 characters. A developer debugging notice on the submission pages is gone.
+
 ## 1.0.0 (2026-12-30)
 
 - First stable release (`MATURITY_STABLE`).

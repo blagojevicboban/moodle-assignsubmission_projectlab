@@ -231,17 +231,17 @@ class assign_submission_projectlab extends assign_submission_plugin {
             'static',
             'assignsubmission_projectlab_host',
             get_string('submissionlabel', 'assignsubmission_projectlab'),
-            html_writer::div('', 'assignsubmission_projectlab_container filter-projectlab-workspace', ['id' => $hostid])
+            html_writer::div('', 'assignsubmission_projectlab_container filter-projectlab-workspace', [
+                'id' => $hostid,
+                'data-settings' => json_encode([
+                    'kind' => (string) ($this->get_config('diagramkind') ?: 'class'),
+                    'preset' => (string) $this->get_config('preset'),
+                    'start' => (string) $this->get_config('startdiagram'),
+                    'label' => get_string('submissionlabel', 'assignsubmission_projectlab'),
+                ]),
+            ])
         );
-        $args = [
-            $hostid,
-            self::FIELD,
-            (string) ($this->get_config('diagramkind') ?: 'class'),
-            (string) $this->get_config('preset'),
-            (string) $this->get_config('startdiagram'),
-            get_string('submissionlabel', 'assignsubmission_projectlab'),
-        ];
-        $PAGE->requires->js_call_amd('assignsubmission_projectlab/editor', 'initEditor', $args);
+        $PAGE->requires->js_call_amd('assignsubmission_projectlab/editor', 'initEditor', [$hostid, self::FIELD]);
         return true;
     }
 
@@ -314,13 +314,14 @@ class assign_submission_projectlab extends assign_submission_plugin {
             return '';
         }
         $hostid = 'assignsubmission_projectlab_view_' . (int) $submission->id;
-        $args = [
-            $hostid,
-            (string) $rec->payload,
-            get_string('submissionlabel', 'assignsubmission_projectlab'),
-        ];
-        $PAGE->requires->js_call_amd('assignsubmission_projectlab/editor', 'initViewer', $args);
-        return html_writer::div('', 'assignsubmission_projectlab_container filter-projectlab-workspace', ['id' => $hostid]);
+        $PAGE->requires->js_call_amd('assignsubmission_projectlab/editor', 'initViewer', [$hostid]);
+        return html_writer::div('', 'assignsubmission_projectlab_container filter-projectlab-workspace', [
+                'id' => $hostid,
+                'data-payload' => (string) $rec->payload,
+                'data-settings' => json_encode([
+                    'label' => get_string('submissionlabel', 'assignsubmission_projectlab'),
+                ]),
+            ]);
     }
 
     /**

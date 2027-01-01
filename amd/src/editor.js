@@ -22,23 +22,27 @@
  */
 
 /**
- * Mount the interactive ProjectLab editor inside the submission form.
+ * Mount the interactive ProjectLab editor. The settings are on the element: js_call_amd is only for short arguments.
  *
- * @param {...*} args
+ * @param {string} hostId element with data-settings
+ * @param {string} fieldName hidden field that keeps the work
  * @returns {Promise<void>}
  */
-export const initEditor = async(...args) => {
+export const initEditor = async(hostId, fieldName) => {
+    const settings = JSON.parse(document.getElementById(hostId)?.dataset.settings || '{}');
     const mod = await import('assignsubmission_projectlab/editor-lazy');
-    return mod.initEditor(...args);
+    return mod.initEditor(hostId, fieldName, settings.kind, settings.preset, settings.start, settings.label);
 };
 
 /**
  * Mount the read-only ProjectLab viewer for grading and review.
  *
- * @param {...*} args
+ * @param {string} hostId element with data-payload and data-settings
  * @returns {Promise<void>}
  */
-export const initViewer = async(...args) => {
+export const initViewer = async(hostId) => {
+    const data = document.getElementById(hostId)?.dataset || {};
+    const settings = JSON.parse(data.settings || '{}');
     const mod = await import('assignsubmission_projectlab/editor-lazy');
-    return mod.initViewer(...args);
+    return mod.initViewer(hostId, data.payload, settings.label);
 };
